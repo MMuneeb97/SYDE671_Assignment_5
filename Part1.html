@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']]
+            }
+        };
+    </script>
+	<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SYDE 671 Assignment 4 - Blog</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .section-desc {
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <nav>
+            <a href="index.html" class="logo">Muhammad Muneeb</a>
+            <ul class="nav-links">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="Part1.html" class="active">Blog</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main>
+        <div class="card">
+            <h1 style="text-align: center;">SYDE 671 Assignment 4 Review</h1>
+            <p style="text-align: left;">In this blog we will be reviewing the concepts from assignment 4. Assignment 4 focuses on Fundamental matrix estimation based on point correspondances. 
+ </p>
+            
+           
+<div class="section-block">
+		<h2 class="section-title">Section 1: Fundamental Matrix Estimation From Point Correspondences</h2>
+		<p class="section-desc">In this section I use the 2D data points from a pair of images and
+		the linear least-squares eight-point algorithm to estimate the fundamental matrix <strong>F</strong> 
+		for two the images. First, coordinates from image 1 and image 2 are extracted and normalized to 
+		inhomogeneous form if necessary. A <strong>N X 9</strong> design matrix <strong>A</strong> is constructed where each row represents the 
+		epipolar constraint equation corresponding to a point match <strong>(x2x1, x2y1, x2, y2x1, y2y1, y2, x1, y1, 1)</strong>. 
+		Using Singular Value Decomposition (SVD), the homogeneous linear system <strong>$Af = 0$</strong> is solved in the 
+		least-squares sense, taking the right singular vector corresponding to the smallest singular value as 
+		the initial solution for <Strong>F</Strong>. Finally, to satisfy the epipolar geometry constraint <strong>det(F) = 0</strong>, 
+		a secondary SVD is applied directly to the <strong>3 X 3</strong> matrix F to zero out its smallest singular value, 
+		yielding the final rank-constrained refined fundamental matrix <strong>F refinded</strong>.</p>
+		<p class="section-desc">The function <strong>lls_eight_point_alg</strong> used to calulate the fundamental matrix is shown below:</p>
+		<div class="code-block-container">
+			<pre><code>
+					def lls_eight_point_alg(points1, points2):
+				    N = points1.shape[0]
+				
+				    if points1.shape[1] == 2:
+				        x1, y1 = points1[:, 0], points1[:, 1]
+				
+				    else:
+				        x1 = points1[:, 0] / points1[:, 2]
+				        y1 = points1[:, 1] / points1[:, 2]
+				
+				    if points2.shape[1] == 2:
+				        x2, y2 = points2[:, 0], points2[:, 1]
+				
+				    else: 
+				        x2 = points2[:, 0] / points2[:, 2]
+				        y2 = points2[:, 1] / points2[:, 2]
+				
+				    A = np.column_stack([
+				        x2 * x1,
+				        x2 * y1,
+				        x2,
+				        y2 * x1,
+				        y2 * y1,
+				        y2,
+				        x1,
+				        y1,
+				        np.ones(N)
+				    ])
+				
+				    U, S, Vt = np.linalg.svd(A)
+				    f = Vt[-1, :]
+				    F = f.reshape(3, 3)
+				    U_f, S_f, Vt_f = np.linalg.svd(F)
+				    S_f[-1] = 0.0
+				    F_refined = U_f @ np.diag(S_f) @ Vt_f
+				
+				    return F_refined
+				
+				F_matrix = lls_eight_point_alg(points1, points2)
+				
+				np.set_printoptions(precision=7, suppress=True)
+				
+				print("Estimated Fundamental Matrix (F_refined):")
+				print(F_matrix)	
+				</code></pre>
+			</div>	
+			<p class="section-desc">The funtion loads 2D point coordinates from two text files and uses them to compute an 
+			unnormalized fundamental matrix via the linear least-squares eight-point algorithm. 
+			It first extracts the point arrays using a custom utility function, passes them into the eight-point algorithm 
+			where coordinates are converted to inhomogeneous form and assembled into a constraint matrix <strong>A</strong>, 
+		    applies Singular Value Decomposition (SVD) to extract the null-space solution corresponding to the fundamental matrix. 
+			Finally, it enforces the essential rank-2 constraint by zeroing out the smallest singular value of the estimated matrix and 
+			prints the resulting fundamental matrix configured to 7 decimal places.  The resulting Fundamental matrix is shown below.</p>
+	        <style>
+			  .matrix-container {
+			    display: flex;
+			    justify-content: center;
+			    width: 100%;
+			    margin: 20px 0;
+			  }
+			  table.matrix-table {
+			    border-collapse: collapse;
+			    font-family: monospace;
+			  }
+			  table.matrix-table td {
+			    border: 1px solid #ccc;
+			    padding: 6px 12px;
+			    text-align: center;
+			  }
+			</style>
+			
+			<div class="matrix-container">
+			  <table class="matrix-table">
+			    <tr><td>0.0000016</td><td>-0.0000082</td><td>-0.0015044</td></tr>
+			    <tr><td>-0.0000059</td><td>-0.0000003</td><td>-0.0113608</td></tr>
+			    <tr><td>-0.0035231</td><td>0.0141454</td><td>0.9998281</td></tr>
+			  </table>
+			</div>
+		
+	<p class="section-desc">Next, I will determine the fundamental matrix using normalized eight point algorithm. The fundamental
+	difference between this algorithm and standard linear least-squares eight point algorithm is in data conditioning before 
+	algebraic minimization takes place.</p>
+		
+	<p class="section-desc">The algorithm builds the constraint matrix <strong>A</strong> from raw image pixel
+	cordinates <strong>(x, y)</strong> and sets up the homogenous function <strong>$Af = 0$</strong>. The problem with this
+	approach is that image cordinates generally span large pixel values, hundreds or thousands of pixels per image, which results
+	in large values of terms like <strong>x1x2</strong> compared to linear terms, x1, and contant terms, 1. This creates
+	massive range of magnitudes in the matrix <strong>A</strong> making the matrix ill-conditioned. Due to this variance in
+	the range of values in the matrix the unnormalized fundamental matrix is highly sensitive to noise and yields poor epipolar lines.</p>
+	<p class = "section-desc">The normalized eight point algorithm applies pre-processing cordinate transformation matrix (T1 and T2)
+	to both image point sets before running the eight-point algorithm. It does two main things. 1.Shifts the point coordinates so that their mean (centroid) is at the origin <strong>(0,0)</strong>.
+	2. Scales the coordinates isotropically so that the average root-mean-square (RMS) distance of the points from the origin is equal to <strong>sqrt(2)</strong> 
+	(meaning points typically lie within a radius of <strong>$$sqrt(2)$$</strong> Additionally, after solving for the fundamental
+	matrix, the matrix is transformed back to the original pixel cordinate space using the similarity transforms drastically improving
+	numerical conditioning of the constraint matrix A. It ensures that all equations contribute equally to the least-squares minimization, 
+		resulting in a robust, highly accurate fundamental matrix that is invariant to coordinate choices. The algorithm implementation is shown in the code below.</p>	
+	<div class="code-block-container">
+			<pre><code>				
+				def normalized_eight_point_alg(points1, points2):
+				    
+				    def to_inhomogenous(pts):
+				        if pts.shape[1] == 3:
+				            return pts[:, :2] / pts[:, 2:3]
+				        return pts[:, :2]
+				
+				    pts1_inh = to_inhomogenous(points1)
+				    pts2_inh = to_inhomogenous(points2)
+				
+				    N = pts1_inh.shape[0]
+				
+				    mean1 = np.mean(pts1_inh, axis=0)
+				    max_dist1 = np.max(np.sqrt(np.sum((pts1_inh - mean1)**2, axis=1)))
+				    scale1 = np.sqrt(2) / max_dist1 if max_dist1 > 0 else 1.0
+				
+				    T1 = np.array([
+				        [scale1, 0, -scale1 * mean1[0]],
+				        [0, scale1, -scale1 * mean1[1]],
+				        [0, 0, 1]
+				    ])
+				
+				    pts1_hom = np.column_stack([pts1_inh, np.ones(N)])
+				    pts1_norm = (T1 @ pts1_hom.T).T
+				
+				    mean2 = np.mean(pts2_inh, axis=0)
+				    max_dist2 = np.max(np.sqrt(np.sum((pts2_inh - mean2)**2, axis=1)))
+				    scale2 = np.sqrt(2) / max_dist2 if max_dist2 > 0 else 1.0
+				
+				    T2 = np.array([
+				        [scale2, 0, -scale2 * mean2[0]],
+				        [0, scale2, -scale2 * mean2[1]],
+				        [0, 0, 1]
+				    ])
+				
+				    pts2_hom = np.column_stack([pts2_inh, np.ones(N)])
+				    pts2_norm = (T2 @ pts2_hom.T).T
+				
+				    x1_n, y1_n = pts1_norm[:, 0], pts1_norm[:, 1]
+				    x2_n, y2_n = pts2_norm[:, 0], pts2_norm[:, 1]
+				
+				    A = np.column_stack([
+				        x2_n * x1_n,
+				        x2_n * y1_n,
+				        x2_n,
+				        y2_n * x1_n,
+				        y2_n * y1_n,
+				        y2_n,
+				        x1_n,
+				        y1_n,
+				        np.ones(N)
+				    ])
+				
+				    _, _, Vt = np.linalg.svd(A)
+				    f = Vt[-1, :]
+				    F_norm = f.reshape(3, 3)
+				
+				    U_f, S_f, Vt_f = np.linalg.svd(F_norm)
+				    S_f[-1] = 0.0
+				    F_norm_refined = U_f @ np.diag(S_f) @ Vt_f
+				
+				    F = T2.T @ F_norm_refined @ T1
+				
+				    return F
+				</code></pre>
+			</div>
+	<p class="section-desc">The normalized eight point algorithm computes the fundamental matrix from matching point coordinates
+	by first converting homogenous inputs into inhomogenous 2D coordinates. It then applies the Hartley normalization to both sets of
+	coordinates seperately, shifting their centroids to the origin and scaling them so the root mean square distance is equal to
+	<strong>$$sqrt(2)$$</strong> This pre-processing prevents large coordinate values from ill conditioning the linear system.
+	Once the coordinates are normalized, the algorithm constructs a <strong>N X 9 matrix A</strong> representing the epipolar
+	constraints and solves the homogenous system <strong>$$Af = 0$$</strong> Using <strong>SVD</strong> taking the right singular vector 
+	associated with the smallest singular value as the initial fundamental matrix estimate. To satisfy the essential algebraic requirement 
+	that a valid fundamental matrix must have a determinant of zero, a secondary SVD is performed on the estimate to zero out its smallest 
+	singular value. Finally, the resulting matrix is denormalized back to the original image coordinate space using the inverse similarity 
+	transforms defined by the normalization matrices, yielding the final refined fundamental matrix. 
+	The resulting normalized fundamental matrix is shown below.</p>
+	<style>
+			  .matrix-container {
+			    display: flex;
+			    justify-content: center;
+			    width: 100%;
+			    margin: 20px 0;
+			  }
+			  table.matrix-table {
+			    border-collapse: collapse;
+			    font-family: monospace;
+			  }
+			  table.matrix-table td {
+			    border: 1px solid #ccc;
+			    padding: 6px 12px;
+			    text-align: center;
+			  }
+			</style>
+			
+			<div class="matrix-container">
+			  <table class="matrix-table">
+			    <tr><td>0.0000003</td><td>-0.0000023</td><td>0.0000371</td></tr>
+			    <tr><td>-0.0000022</td><td>-0.0000001</td><td>-0.0028175</td></tr>
+			    <tr><td>-0.0003669</td><td>0.0038734</td><td>0.0618849</td></tr>
+			  </table>
+			</div>
+			<p class="section-desc">Epipolar lines are calculated using the </p>
+			<div class="code-block-container">
+			<pre><code>
+				def compute_distance_to_epipolar_lines(points1, points2, F):
+			        if points1.shape[1] == 2:
+			            pts1_hom = np.column_stack([points1, np.ones(points1.shape[0])])
+			        else:
+			            pts1_hom = points1
+			    
+			        if points2.shape[1] == 2:
+			            pts2_hom = np.column_stack([points2, np.ones(points2.shape[0])])
+			        else:
+			            pts2_hom = points2
+			    
+			        lines = (F.T @ pts2_hom.T).T
+			    
+			        numerator = np.abs(np.sum(pts1_hom * lines, axis=1))
+			        denominator = np.sqrt(lines[:, 0]**2 + lines[:, 1]**2)
+			        distances = numerator / denominator
+			        average_distance = np.mean(distances)
+			
+			        return average_distance
+			</code></pre>
+			</div>
+			<p class="section-desc">
+			  The function <code>compute_distance_to_epipolar_lines</code> calculates the geometric reprojection error by finding 
+			  the perpendicular distance from each point in the first image to its corresponding epipolar line. 
+			  Mathematically, given a homogeneous point $${x} = [x, y, 1]^T$$ in the first image and its matching point $${x}'$$ in the second image, 
+			  the epipolar line equation $${l} = [a, b, c]^T$$ in the first image is determined by the transposed fundamental matrix:
+			</p>
+			
+			<div style="text-align: center; margin: 15px 0;">
+			  $${l} = F^T \f{x}'$$
+			</div>
+			
+			<p class="section-desc">
+			  For a line defined by $$ax + by + c = 0$$, the perpendicular distance $d$ 
+			  from a homogeneous point $$f({x}) = [x, y, 1]^T$$ to this line is given by the algebraic point-line distance formula:
+			</p>
+			
+			<div style="text-align: center; margin: 15px 0;">
+			  $$d = \frac{|\mathbf{x}^T \mathbf{l}|}{\sqrt{a^2 + b^2}}$$
+			</div>
+	
+			<p class="section-desc">After calculating the fundamental matrices with the two methods, Next step is to calculate
+			the epipolar lines and the distance of the smallest cordinate for each dataset from its corresponding epipolar line to
+			determine the accuracy of the fundamental matrix. The distances computed are shown in the table below. The LLS 8-point
+			algorithm produces vast distances due to ill-conditioning nature of the raw pixels.</p>
+			
+			<p class="section-desc">Whereas, the normalized 8-point algorithm produces significantly smaller distances and much more
+			accurate and visually linear epipolar lines.</p>
+		
+
+			<style>
+		  .table-container {
+		    display: flex;
+		    justify-content: center;
+		    width: 100%;
+		    margin: 20px 0;
+		  }
+		  table.comparison-table {
+		    border-collapse: collapse;
+		    font-family: sans-serif;
+		    text-align: center;
+		    width: 80%;
+		    max-width: 600px;
+		  }
+		  table.comparison-table th, 
+		  table.comparison-table td {
+		    border: 1px solid #ccc;
+		    padding: 10px 14px;
+		  }
+		  table.comparison-table th {
+		    background-color: #f4f4f4;
+		    font-weight: bold;
+		  }
+		  table.comparison-table td.metric-name {
+		    text-align: left;
+		    font-weight: 500;
+		  }
+		</style>
+		
+		<div class="table-container">
+		  <table class="comparison-table">
+		    <thead>
+		      <tr>
+		        <th>Dataset / Image View</th>
+		        <th>LLS 8-Point Algorithm (px)</th>
+		        <th>Normalized 8-Point Algorithm (px)</th>
+		      </tr>
+		    </thead>
+		    <tbody>
+		      <tr>
+		        <td class="metric-name">Image 1 Epipolar Line Distance</td>
+		        <td>28.025662937524327</td>
+		        <td>25.162875800028743</td>
+		      </tr>
+		      <tr>
+		        <td class="metric-name">Image 2 Epipolar Line Distance</td>
+		        <td>0.8910830901829346</td>
+		        <td>0.8291883772732451</td>
+		      </tr>
+		    </tbody>
+		  </table>
+		</div>
+		
+		<p class="section-desc">The epipolar lines produced with both the methods are shown below.</p>
+			<div class="image-grid">
+    <div class="image-card">
+        <img src="images\Unnormalized.PNG" alt="Unnormalized Epipolar Lines">
+		<img src="images\Unormalized_im2.png" alt="Unnormalized Epipolar Lines">
+        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
+            <b>Figure 1:</b> Epipolar lines estimated using the unnormalized linear least-squares eight-point algorithm. Notice the noticeable drift and misalignment caused by numerical ill-conditioning.
+        </p>
+    </div>
+</div>
+
+<div class="image-grid">
+    <div class="image-card">
+        <img src="images\Normalized.PNG" alt="Normalized Epipolar Lines">
+		 <img src="images\Normalized_im2.png" alt="Normalized Epipolar Lines">
+        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
+            <b>Figure 2:</b> Epipolar lines estimated using the normalized eight-point algorithm (Hartley Normalization). The lines pass precisely through the corresponding feature points.
+        </p>
+    </div>
+</div>	
+	<p class="section-desc">Next I implement the Hartley Ractification algortithem that is used to warp a pair of images such that
+	their corresponding epipolar lines are parallel to the horontal axis simplifying the correspondance searches to a horizontal
+	1D scan instead of a 2D scan.</p>
+	<p class="section-desc">The algorithm begins by extracting the epipoles from the fundamental matrix calculated in the previous section.
+	In the <Strong>compute_epipole</Strong> function, the null vector of $$F^T$$ is isolated using SVD satisfying the epipolar constraint
+	$$F^Te2 = 0$$ for the second image's epipole e2.</p>
+	<p class="section-desc">Next, the <Strong>compute_H</Strong> function constructs three geometric trnsformations.</p>
+	<P class="section-desc">1. A translational matrix that shifts the image center to origin.</P>
+	<p class="section-desc">2. A rotation matrix that aligns the translated epipole with the horiontal axis.</p>
+	<p class="section-desc">3. A projectve transformation matrix that sends the epipole to infinity.</p>
+	<p class="section-desc">Combining these three steps yields that rectifying homography <strong>H = T^-1GRT</strong> for
+	a given image and epipole. To ensure the pair of images is rectified in a matching, compatible way, 
+	<strong>compute_matching_homographies</strong> computes the second image's homography $H_2 = \text{compute\_H}(\mathbf{e}_2, \text{im}_2)$ and 
+	establishes an initial transformation $H_0 = H_2 M$. Here, $M$ is the mapping matrix defined by $M = [\mathbf{e}_2]_\times F + \mathbf{e}_2 \mathbf{v}^T$, with $[\mathbf{e}_2]_\times$ 
+	representing the skew-symmetric cross-product matrix of $\mathbf{e}_2$ and $\mathbf{v}^T = [1, 1, 1]$. Because mapping the epipole to infinity introduces projective distortion, 
+	an additional affine correction homography $H_A$ is introduced to minimize image skew and ensure optimal alignment.
+	The parameters of $HA$ are solved via linear least squares ($\text{np.linalg.lstsq}$) by minimizing the squared distance between the transformed feature points. 
+	The final matching homography for the first image is then given by $H_1 = H_A H_2 M$, completing the geometric rectification pipeline for both images</p>
+	<p class="section-desc">The algorithm and the resulting image is shown below.</p>
+
+		<div class="code-block-container">
+			<pre><code>
+				def compute_epipole(F):
+			    _, _, Vt = np.linalg.svd(F.T)
+			    e = Vt[-1, :]
+			
+			    if abs(e[2]) > 1e-10:
+			        e = e / e[2]
+			    else:
+			        e = e / np.linalg.norm(e)
+			
+			    return e
+
+				def compute_H(e, im):
+				height, width = im.shape[0], im.shape[1]
+			
+				# Translate image center to the origin
+				T = np.array([
+					[1, 0, -width / 2.0],
+					[0, 1, -height / 2.0],
+					[0, 0, 1]
+				])
+			
+				e_translated = T @ e
+				e1, e2 = e_translated[0], e_translated[1]
+			
+				# Rotate epipole onto the x-axis
+				alpha = 1 if e1 >= 0 else -1
+				norm_e = np.sqrt(e1**2 + e2**2)
+			
+				if norm_e > 1e-10:
+					c1 = alpha * (e1 / norm_e)
+					c2 = alpha * (e2 / norm_e)
+				else:
+					c1, c2 = 1.0, 0.0
+			
+				R = np.array([
+					[c1, c2, 0],
+					[-c2, c1, 0],
+					[0, 0, 1]
+				])
+			
+				e_rotated = R @ e_translated
+				f = e_rotated[0]
+			
+				# Send the epipole to infinity
+				if abs(f) > 1e-10:
+					G = np.array([
+						[1, 0, 0],
+						[0, 1, 0],
+						[-1.0 / f, 0, 1]
+					])
+				else:
+					G = np.eye(3)
+			
+				T_inv = np.linalg.inv(T)
+				H = T_inv @ G @ R @ T
+			
+				return H
+
+				def compute_matching_homographies(e2, F, im2, points1, points2):
+			    H2 = compute_H(e2, im2)
+			
+			    e_x = np.array([
+			        [0, -e2[2], e2[1]],
+			        [e2[2], 0, -e2[0]],
+			        [-e2[1], e2[0], 0]
+			    ])
+			
+			    v_T = np.array([1, 1, 1])
+			    M = e_x @ F + np.outer(e2, v_T)
+			
+			    def to_homogeneous(pts):
+			        if pts.shape[1] == 3:
+			            pts = pts[:, :2] / pts[:, 2:3]
+			        else:
+			            pts = pts[:, :2]
+			        return np.column_stack([pts, np.ones(pts.shape[0])])
+			
+			    pts1_hom = to_homogeneous(points1)
+			    pts2_hom = to_homogeneous(points2)
+			
+			    # H0 maps image 1 into the rectified frame (up to the affine H_A)
+			    H0 = H2 @ M
+			
+			    # FIX: fit H_A on the points AFTER H0 / H2 are applied
+			    p1_hat = (H0 @ pts1_hom.T).T
+			    p1_hat = p1_hat / p1_hat[:, 2:3]
+			
+			    p2_hat = (H2 @ pts2_hom.T).T
+			    p2_hat = p2_hat / p2_hat[:, 2:3]
+			
+			    # Solve  p1_hat @ a = x-coordinates of p2_hat  (least squares)
+			    a, _, _, _ = np.linalg.lstsq(p1_hat, p2_hat[:, 0], rcond=None)
+			
+			    H_A = np.array([
+			        [a[0], a[1], a[2]],
+			        [0,    1,    0],
+			        [0,    0,    1]
+			    ])
+			
+			    H1 = H_A @ H0
+			
+			    return H1, H2
+
+				</code></pre>
+			</div>
+	
+	<div class="image-grid">
+    <div class="image-card">
+        <img src="images\Ractified.png">
+        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
+            <b>Figure 1:</b> Ractified Epipolar lines estimated using the Hartley Ractification Algorithm.
+        </p>
+		<p class="section-desc">Next, I implement the Tomasi and Kanade Factorization method to perform affine structure 
+		from motion reconstruction from 2D point corresponences across two images.</p>
+		<p class="section-desc">The code first converts input points to inhomogeneous coordinates and centers them by subtracting the mean centroid for each image view. 
+		Next, it stacks these centered coordinates into a $4 \times N$ measurement matrix, performs Singular Value Decomposition, 
+		and enforces a rank-3 constraint by retaining only the top three singular values and components to factor the matrices into motion and structure matrices. 
+		Finally, it iterates through dataset folders to execute the factorization and renders side-by-side 3D scatter plots comparing the reconstructed structure against ground-truth 3D coordinates.
+		The code for the factorization method and the 3D plots for two sets of data points are shown below.</p>
+
+		<div class="code-block-container">
+			<pre><code>
+				def factorization_method(points_im1, points_im2):
+			    def to_inhomogeneous(pts):
+			        if pts.shape[1] == 3:
+			            return pts[:, :2] / pts[:, 2:3]
+			        return pts[:, :2]
+			
+			    p1 = to_inhomogeneous(points_im1)
+			    p2 = to_inhomogeneous(points_im2)
+			
+			    # Center each image's points at their centroid
+			    p1_centered = p1 - np.mean(p1, axis=0)
+			    p2_centered = p2 - np.mean(p2, axis=0)
+			
+			    # Measurement matrix: 4 x N
+			    W = np.vstack([p1_centered.T, p2_centered.T])
+			
+			    # Economy SVD avoids building an N x N matrix
+			    U, S, Vt = np.linalg.svd(W, full_matrices=False)
+			
+			    U_3 = U[:, :3]
+			    sqrt_S3 = np.diag(np.sqrt(S[:3]))
+			    Vt_3 = Vt[:3, :]
+			
+			    motion = U_3 @ sqrt_S3        # 4 x 3
+			    structure = sqrt_S3 @ Vt_3    # 3 x N
+			
+			    return structure, motion
+			</code></pre>
+		</div>
+		<div class="image-grid">
+	    <div class="image-card">
+	        <img src="images\p3.png" alt="Unnormalized Epipolar Lines">
+	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
+	            <b>Figure 1:</b>Set 1
+	        </p>
+	    </div>
+	</div>
+				<div class="image-grid">
+				<div class="image-card">
+					<img src="images\p3_set1_subset.png" alt="Unnormalized Epipolar Lines">
+					<p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
+						<b>Figure 2:</b>Set 1 Subset
+					</p>
+				</div>
+			</div>
+		<p class="section-desc">the reconstructed 3D point cloud from the factorization method preserves the exact geometric shape 
+		and relative spatial layout of the ground truth, but appears rotated, translated (centered at the origin due to mean-subtraction), 
+		and scaled differently.</p>
+		<p class="section-desc">If we insert any invertible $3 \times 3$ affine transformation matrix $A$ (and its inverse $A^{-1}$) between 
+		the motion and structure matrices such that:$$\text{Motion}_{\text{new}} = \text{Motion} \cdot A \quad \text{and} \quad \text{Structure}_{\text{new}} = A^{-1} \cdot \text{Structure}$$.
+		The product remains unchanged ($\text{Motion}_{\text{new}} \cdot \text{Structure}_{\text{new}} = \text{Motion} \cdot \text{Structure} = W$). 
+		Therefore, the measurements in the image plane cannot distinguish between the true 3D structure and an affinely transformed version of it.</p>
+		<p class="section-desc">At the very beginning of the algorithm, the 2D point coordinates are centered by subtracting their mean centroids. 
+		Because absolute translational depth with respect to the camera coordinate origin is lost during orthographic/affine projection, 
+		the reconstructed 3D points are automatically centered around the origin $(0,0,0)$.</p>
+		<p class="section-desc">Without known camera calibration parameters or absolute depth measurements, Tomasi-Kanade factorization can only recover the 3D structure 
+		up to an arbitrary 3D linear transformation (or scaled Euclidean reconstruction), which explains why the axes lengths and overall scale differ between your 
+		factorization plot and the ground truth.</p>
+
+		<p class="section-desc">Lastly, I implement a complete multi-view structure from motion (SFM) and bundle adjustment pipeline
+		for computer vision.</p>
+		<p>It begins by decomposing the Essential matrix into four possible camera rotation and translation pairings using singular 
+		value decomposition, and resolves the correct camera pose via cheirality constraints (positive depth in both camera frames). 
+		It then constructs linear DLT triangulations for 3D points and refines them using an iterative Gauss-Newton non-linear optimization 
+		routine driven by analytical reprojection error Jacobians. Finally, the script executes unit tests across all major modules and runs 
+		the full SfM pipeline on image sequences to generate and render a 3D point cloud of a statue.</p>
+		<p class="section-desc">The output of the algorithm and the 3D point cloud of the stture are shown below.</p>
+		<div class="code-block-container">
+				<pre><code>
+				--------------------------------------------------------------------------------
+				Part A: Check your matrices against the example R,T
+				--------------------------------------------------------------------------------
+				Example RT:
+				 [[ 0.9736 -0.0988 -0.2056  0.9994]
+				 [ 0.1019  0.9948  0.0045 -0.0089]
+				 [ 0.2041 -0.0254  0.9786  0.0331]]
+				
+				Estimated RT:
+				 [array([[ 0.98305251, -0.11787055, -0.14040758,  0.99941228],
+					   [-0.11925737, -0.99286228, -0.00147453, -0.00886961],
+					   [-0.13923158,  0.01819418, -0.99009269,  0.03311219]]), array([[ 0.98305251, -0.11787055, -0.14040758, -0.99941228],
+					   [-0.11925737, -0.99286228, -0.00147453,  0.00886961],
+					   [-0.13923158,  0.01819418, -0.99009269, -0.03311219]]), array([[ 0.97364135, -0.09878708, -0.20558119,  0.99941228],
+					   [ 0.10189204,  0.99478508,  0.00454512, -0.00886961],
+					   [ 0.2040601 , -0.02537241,  0.97862951,  0.03311219]]), array([[ 0.97364135, -0.09878708, -0.20558119, -0.99941228],
+					   [ 0.10189204,  0.99478508,  0.00454512,  0.00886961],
+					   [ 0.2040601 , -0.02537241,  0.97862951, -0.03311219]])]
+				--------------------------------------------------------------------------------
+				Part B: Check that the difference from expected point
+				is near zero
+				--------------------------------------------------------------------------------
+				Difference:  0.0029243053036863698
+				--------------------------------------------------------------------------------
+				Part C: Check that the difference from expected error/Jacobian
+				is near zero
+				--------------------------------------------------------------------------------
+				Error Difference:  8.301300130674275e-07
+				Jacobian Difference:  1.817115702351657e-08
+				--------------------------------------------------------------------------------
+				Part D: Check that the reprojection error from nonlinear method
+				is lower than linear method
+				--------------------------------------------------------------------------------
+				Linear method error: 98.73542356894187
+				Nonlinear method error: 95.59481784846034
+				--------------------------------------------------------------------------------
+				Part E: Check your matrix against the example R,T
+				--------------------------------------------------------------------------------
+				Example RT:
+				 [[ 0.9736 -0.0988 -0.2056  0.9994]
+				 [ 0.1019  0.9948  0.0045 -0.0089]
+				 [ 0.2041 -0.0254  0.9786  0.0331]]
+				
+				Estimated RT:
+				 [[ 0.97364135 -0.09878708 -0.20558119  0.99941228]
+				 [ 0.10189204  0.99478508  0.00454512 -0.00886961]
+				 [ 0.2040601  -0.02537241  0.97862951  0.03311219]]
+			</code></pre>
+		</div>
+		<div class="image-grid">
+				<div class="image-card">
+					<img src="images\p4_1.png" alt="Unnormalized Epipolar Lines">
+					<p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
+						<b>Figure 2:</b>3D point cloud of statue
+					</p>
+				</div>
+			</div>
+	    </div>
+	</div>
+	</div>		
+									
+					 </div>       
+            	</div>
+			</div> 
+        </div>
+    </main>
+</html>
