@@ -96,46 +96,138 @@
 	    <div class="image-card">
 	        <img src="Images\part_a_pairs\quiver_corridor_15x15.png" alt="img1">
 	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
-	            <b>Figure 1:</b>Set 1
+	            <b>Figure 1:</b>Quiver Corridor 15x15
 	        </p>
 	    </div>
 		<div class="image-card">
 	        <img src="Images\part_a_pairs\quiver_corridor_21x21.png" alt="img2">
 	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
-	            <b>Figure 1:</b>Set 1
+	            <b>Figure 2:</b>Quiver Corridor 21x21
 	        </p>
 	    </div>
 		<div class="image-card">
 	        <img src="Images\part_a_pairs\quiver_sphere_15x15.png" alt="img3">
 	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
-	            <b>Figure 1:</b>Set 1
+	            <b>Figure 3:</b>Quiver Sphere 15x15
 	        </p>
 	    </div>
 		<div class="image-card">
 	        <img src="Images\part_a_pairs\quiver_sphere_21x21.png" alt="img4">
 	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
-	            <b>Figure 1:</b>Set 1
+	            <b>Figure 4:</b>Quiver Sphere 21x21
 	        </p>
 	    </div>
 		<div class="image-card">
 	        <img src="Images\part_a_pairs\quiver_synth_9x9.png" alt="">
 	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
-	            <b>Figure 1:</b>Set 1
+	            <b>Figure 5:</b>Quiver Synth 9x9
 	        </p>
 	    </div>
 		<div class="image-card">
 	        <img src="Images\part_a_pairs\quiver_synth_15x15.png" alt="">
 	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
-	            <b>Figure 1:</b>Set 1
+	            <b>Figure 6:</b>Quiver Synth 15x15
 	        </p>
 	    </div>
 	</div>
 
-		<p class="section-desc"></p>
+		<p class="section-desc">Across the six required single-scale Lucas-Kanade quiver plots (SYNTH at 9x9 and 15x15, SPHERE at 15x15 and 21x21, and CORRIDOR at 15x15 and 21x21 with eigenvalue threshold 0.01), 
+		changing windowSize consistently trades fine local detail and boundary precision for smoother motion fields and broader spatial averaging. On SYNTH, the 9x9 window captures tighter local fluctuations across 
+		the dense random texture while the 15x15 window damps local jitter into a cleaner, more coherent flow field; similarly, on SPHERE, moving from 15x15 to 21x21 smooths out rotational vectors across the sphere 
+		surface while integrating over larger patches where curved motion deviates slightly more from a constant-flow assumption. By contrast, on CORRIDOR (bt.000.pgm $\rightarrow$ bt.001.pgm), both the 15x15 and 21x21 
+		plots rendered completely black rather than showing outward hallway expansion and low-texture NaN gaps, pointing to a file-loading or image-data issue with the bt. frames rather than the window size itself.</p>
 		
 				
 	</div>
-	</div>		
+		<div class="section-block">
+		<h2 class="section-title">Section 2: Horn-Schunck Optical Flow Algorithm</h2>
+		<p class="section-desc">While Lucas-Kanade estimates motion independently inside local windows and leaves gaps (NaN) where local gradients lack rank-2 structure, Horn-Schunck (HS) optical flow takes a global approach. 
+		It computes a dense 2D flow field $(u, v)$ across the entire image by jointly enforcing brightness constancy and spatial smoothness.For Part B of our SYDE 671 assignment, I implemented Horn-Schunck optical flow algorithm 
+		on grayscale images normalized to [0, 1], starting with smoothness weight $\lambda = 150$, and generated quiver plots across our test image pairs and sequences.</p>
+		
+		<p class="section-desc">Stay true to pixel brightness changes: Where image edges or textures move between frames, the flow should match how brightness shifts over space and time.Keep nearby arrows smooth: Controlled by lambda, 
+		the algorithm penalizes sudden jumps between neighboring flow vectors, which lets motion smoothly fill in flat or one-edge areas instead of leaving NaN holes.$$E = \underbrace{\sum_{x,y} \left(I_x u + I_y v + I_t\right)^2}_{\text{brightness constancy}} + \lambda \underbrace{\sum_{x,y} \left(\Vert{}\nabla u\Vert{}^2 + \Vert{}\nabla v\Vert{}^2\right)}_{\text{smoothness penalty}}$$In practice, 
+		we start with u = 0 and v = 0 everywhere, average each pixel's neighbors (u_avg, v_avg), and nudge the flow values toward a balance of local brightness changes and neighbor smoothness over a set number of iterations. 
+		A larger lambda makes the arrows smoother and more spread out; a smaller lambda lets local changes stand out more.</p>
+
+<table border="1" cellpadding="8" cellspacing="0">
+  <thead>
+    <tr>
+      <th>Dataset</th>
+      <th>Frame Pair</th>
+      <th>Starting <code>lambda</code></th>
+      <th>What to Look For in the Quiver Plots</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>SYNTH</strong></td>
+      <td><code>synth_000.pgm</code> &rarr; <code>synth_001.pgm</code> (and <code>synth_</code> sequence)</td>
+      <td><code>150</code></td>
+      <td>Full arrow coverage across the textured grid with smooth transitions between vectors.</td>
+    </tr>
+    <tr>
+      <td><strong>SPHERE</strong></td>
+      <td><code>sphere.0.ppm</code> &rarr; <code>sphere.1.ppm</code> (and <code>sphere.</code> sequence)</td>
+      <td><code>150</code></td>
+      <td>Smooth rotational flow across the sphere surface without empty holes in low-gradient spots.</td>
+    </tr>
+    <tr>
+      <td><strong>CORRIDOR</strong></td>
+      <td><code>bt.000.pgm</code> &rarr; <code>bt.001.pgm</code> (and <code>bt.</code> sequence)</td>
+      <td><code>150</code></td>
+      <td>Dense hallway flow where motion spreads smoothly across the frame (assuming valid <code>bt.</code> image data).</td>
+    </tr>
+  </tbody>
+</table>
+	<div class="image-grid">
+	    <div class="image-card">
+	        <img src="Images\part_b_pairs\quiver_corridor_15x15.png" alt="img1">
+	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
+	            <b>Figure 1:</b>Quiver Corridor 15x15
+	        </p>
+	    </div>
+		<div class="image-card">
+	        <img src="Images\part_b_pairs\quiver_corridor_21x21.png" alt="img2">
+	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
+	            <b>Figure 1:</b>Quiver Corridor 21x21
+	        </p>
+	    </div>
+		<div class="image-card">
+	        <img src="Images\part_b_pairs\quiver_sphere_15x15.png" alt="img3">
+	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
+	            <b>Figure 1:</b>Quiver Sphere 15x15
+	        </p>
+	    </div>
+		<div class="image-card">
+	        <img src="Images\part_b_pairs\quiver_sphere_21x21.png" alt="img4">
+	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
+	            <b>Figure 1:</b>Quiver Sphere 21x21
+	        </p>
+	    </div>
+		<div class="image-card">
+	        <img src="Images\part_b_pairs\quiver_synth_9x9.png" alt="">
+	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
+	            <b>Figure 1:</b>Quiver Synth 9x9
+	        </p>
+	    </div>
+		<div class="image-card">
+	        <img src="Images\part_b_pairs\quiver_synth_15x15.png" alt="">
+	        <p style="text-align: center; font-size: 0.9rem; color: #444; margin-top: 8px; font-family: sans-serif;">
+	            <b>Figure 1:</b>Quiver Synth 15x15
+	        </p>
+	    </div>
+	</div>
+
+		<p class="section-desc">Across the six required single-scale Lucas-Kanade quiver plots (SYNTH at 9x9 and 15x15, SPHERE at 15x15 and 21x21, and CORRIDOR at 15x15 and 21x21 with eigenvalue threshold 0.01), 
+		changing windowSize consistently trades fine local detail and boundary precision for smoother motion fields and broader spatial averaging. On SYNTH, the 9x9 window captures tighter local fluctuations across 
+		the dense random texture while the 15x15 window damps local jitter into a cleaner, more coherent flow field; similarly, on SPHERE, moving from 15x15 to 21x21 smooths out rotational vectors across the sphere 
+		surface while integrating over larger patches where curved motion deviates slightly more from a constant-flow assumption. By contrast, on CORRIDOR (bt.000.pgm $\rightarrow$ bt.001.pgm), both the 15x15 and 21x21 
+		plots rendered completely black rather than showing outward hallway expansion and low-texture NaN gaps, pointing to a file-loading or image-data issue with the bt. frames rather than the window size itself.</p>
+		
+				
+							</div>
+						</div>		
 									
 					 </div>       
             	</div>
